@@ -1,0 +1,323 @@
+@model Proyecto2.Models.ViewModels.EstadisticasPageViewModel
+@{
+    ViewData["Title"] = "Estadísticas académicas";
+    var jsonOptions = new System.Text.Json.JsonSerializerOptions
+    {
+        PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase
+    };
+    var cuatrimestresJson = System.Text.Json.JsonSerializer.Serialize(Model.Cuatrimestres, jsonOptions);
+}
+
+<div class="row mt-4">
+    <div class="col-12 mb-3">
+        <h2 class="mb-3">Estadísticas académicas</h2>
+        <p class="text-muted">Selecciona un cuatrimestre y un curso para consultar indicadores de participación y aprobación en tiempo real.</p>
+    </div>
+</div>
+
+<div class="row g-3 align-items-end mb-4">
+    <div class="col-sm-6 col-lg-4">
+        <label for="cuatrimestreSelect" class="form-label">Cuatrimestre</label>
+        <select id="cuatrimestreSelect" class="form-select">
+            <option value="">Selecciona un cuatrimestre</option>
+            @foreach (var cuatrimestre in Model.Cuatrimestres)
+            {
+                <option value="@cuatrimestre.Id">@cuatrimestre.Nombre @cuatrimestre.Anio</option>
+            }
+        </select>
+    </div>
+    <div class="col-sm-6 col-lg-4">
+        <label for="cursoSelect" class="form-label">Curso</label>
+        <select id="cursoSelect" class="form-select" disabled>
+            <option value="">Selecciona un curso</option>
+        </select>
+    </div>
+    <div class="col-lg-4 d-none d-lg-block">
+        <div class="alert alert-info mb-0 small">
+            <strong>Tip:</strong> Los datos se actualizan automáticamente cuando cambias los filtros. No necesitas recargar la página.
+        </div>
+    </div>
+</div>
+
+<div id="filtrosFeedback" class="alert alert-warning d-none" role="alert"></div>
+
+<div id="estadisticasPanel" class="d-none">
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="card-subtitle mb-2 text-muted">Participación</h6>
+                    <h3 id="participacionValor" class="card-title mb-0">0%</h3>
+                    <p class="text-muted small mb-0"><span id="participacionDetalle">0 de 0 estudiantes con evaluación.</span></p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="card-subtitle mb-2 text-success">Aprobados</h6>
+                    <h3 id="aprobadosValor" class="card-title mb-0">0%</h3>
+                    <p class="text-muted small mb-0"><span id="aprobadosDetalle">0 estudiantes aprobados.</span></p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h6 class="card-subtitle mb-2 text-danger">Reprobados</h6>
+                    <h3 id="reprobadosValor" class="card-title mb-0">0%</h3>
+                    <p class="text-muted small mb-0"><span id="reprobadosDetalle">0 estudiantes reprobados.</span></p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-3">
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Distribución por estado</h5>
+                    <div id="estadoChart" class="d-flex flex-column justify-content-center" style="min-height: 220px;"></div>
+                </div>
+            </div>
+        </div>
+        <div class="col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-body">
+                    <h5 class="card-title">Resumen del curso</h5>
+                    <ul class="list-group list-group-flush">
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            Estudiantes inscritos
+                            <span id="resumenInscritos" class="badge bg-primary rounded-pill">0</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            Evaluaciones registradas
+                            <span id="resumenParticipantes" class="badge bg-secondary rounded-pill">0</span>
+                        </li>
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            Pendientes
+                            <span id="resumenPendientes" class="badge bg-warning text-dark rounded-pill">0</span>
+                        </li>
+                    </ul>
+                    <p class="text-muted small mt-3 mb-0">Los porcentajes se calculan en función del total de estudiantes inscritos en el curso.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        (function () {
+            const cuatrimestresCache = @Html.Raw(cuatrimestresJson);
+            const cuatrimestreSelect = document.getElementById('cuatrimestreSelect');
+            const cursoSelect = document.getElementById('cursoSelect');
+            const filtrosFeedback = document.getElementById('filtrosFeedback');
+            const panel = document.getElementById('estadisticasPanel');
+            const participacionValor = document.getElementById('participacionValor');
+            const participacionDetalle = document.getElementById('participacionDetalle');
+            const aprobadosValor = document.getElementById('aprobadosValor');
+            const aprobadosDetalle = document.getElementById('aprobadosDetalle');
+            const reprobadosValor = document.getElementById('reprobadosValor');
+            const reprobadosDetalle = document.getElementById('reprobadosDetalle');
+            const resumenInscritos = document.getElementById('resumenInscritos');
+            const resumenParticipantes = document.getElementById('resumenParticipantes');
+            const resumenPendientes = document.getElementById('resumenPendientes');
+            const chartContainer = document.getElementById('estadoChart');
+            let ultimoCuatrimestreSeleccionado = '';
+
+            function resetPanel() {
+                panel.classList.add('d-none');
+                participacionValor.textContent = '0%';
+                participacionDetalle.textContent = '0 de 0 estudiantes con evaluación.';
+                aprobadosValor.textContent = '0%';
+                aprobadosDetalle.textContent = '0 estudiantes aprobados.';
+                reprobadosValor.textContent = '0%';
+                reprobadosDetalle.textContent = '0 estudiantes reprobados.';
+                resumenInscritos.textContent = '0';
+                resumenParticipantes.textContent = '0';
+                resumenPendientes.textContent = '0';
+                chartContainer.innerHTML = '<div class="d-flex flex-column justify-content-center align-items-center h-100 text-muted small text-center p-3">Selecciona un curso para visualizar la distribución.</div>';
+            }
+
+            function showFeedback(message, type = 'warning') {
+                filtrosFeedback.classList.remove('d-none', 'alert-warning', 'alert-danger', 'alert-info', 'alert-success');
+                filtrosFeedback.classList.add(`alert-${type}`);
+                filtrosFeedback.textContent = message;
+            }
+
+            function hideFeedback() {
+                filtrosFeedback.classList.add('d-none');
+                filtrosFeedback.textContent = '';
+            }
+
+            function populateCursosSelect(cursos) {
+                cursoSelect.innerHTML = '<option value="">Selecciona un curso</option>';
+
+                if (!cursos || !cursos.length) {
+                    cursoSelect.disabled = true;
+                    showFeedback('No hay cursos registrados para el cuatrimestre seleccionado.', 'info');
+                    return;
+                }
+
+                cursos.forEach(curso => {
+                    const option = document.createElement('option');
+                    option.value = curso.id;
+                    option.textContent = `${curso.codigo} - ${curso.nombre}`;
+                    cursoSelect.appendChild(option);
+                });
+
+                cursoSelect.disabled = false;
+                hideFeedback();
+            }
+
+            function getCachedCursos(cuatrimestreId) {
+                const encontrado = cuatrimestresCache?.find?.(c => c.id === cuatrimestreId);
+                return encontrado ? encontrado.cursos ?? [] : [];
+            }
+
+            async function cargarCursos(cuatrimestreId) {
+                if (!cuatrimestreId) {
+                    cursoSelect.innerHTML = '<option value="">Selecciona un curso</option>';
+                    cursoSelect.disabled = true;
+                    resetPanel();
+                    showFeedback('Selecciona un cuatrimestre para continuar.');
+                    return;
+                }
+
+                if (cuatrimestreId === ultimoCuatrimestreSeleccionado) {
+                    return;
+                }
+
+                ultimoCuatrimestreSeleccionado = cuatrimestreId;
+                resetPanel();
+
+                const cached = getCachedCursos(cuatrimestreId);
+                if (cached.length) {
+                    populateCursosSelect(cached);
+                }
+
+                try {
+                    const response = await fetch(`@Url.Action("Cursos", "Estadisticas")?cuatrimestreId=${encodeURIComponent(cuatrimestreId)}`, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+
+                    if (!response.ok) {
+                        showFeedback('No fue posible obtener los cursos. Intenta nuevamente más tarde.', 'danger');
+                        return;
+                    }
+
+                    const data = await response.json();
+                    populateCursosSelect(data);
+                } catch (error) {
+                    console.error(error);
+                    showFeedback('Ocurrió un error al cargar los cursos.', 'danger');
+                }
+            }
+
+            function renderChart(resumen) {
+                const total = Math.max(resumen.totalAprobados + resumen.totalReprobados + resumen.totalPendientes, 1);
+                const segments = [
+                    { label: 'Aprobado', value: resumen.totalAprobados, color: '#198754' },
+                    { label: 'Reprobado', value: resumen.totalReprobados, color: '#dc3545' },
+                    { label: 'Pendiente', value: resumen.totalPendientes, color: '#ffc107', textColor: '#212529' }
+                ];
+
+                const svgParts = segments.map((segment, index) => {
+                    const percentage = (segment.value / total) * 100;
+                    const width = `${percentage}%`;
+                    return `<div class="d-flex align-items-center mb-2">
+                                <div style="width: 1.25rem; height: 1.25rem; background-color: ${segment.color}; border-radius: 0.25rem; margin-right: 0.75rem;"></div>
+                                <div class="flex-grow-1">
+                                    <div class="d-flex justify-content-between small">
+                                        <span>${segment.label}</span>
+                                        <span>${segment.value} (${percentage.toFixed(1)}%)</span>
+                                    </div>
+                                    <div class="progress" style="height: 0.6rem;">
+                                        <div class="progress-bar" role="progressbar"
+                                             style="width: ${width}; background-color: ${segment.color};${segment.textColor ? ` color: ${segment.textColor};` : ''}"
+                                             aria-valuenow="${segment.value}"
+                                             aria-valuemin="0"
+                                             aria-valuemax="${total}"></div>
+                                    </div>
+                                </div>
+                            </div>`;
+                }).join('');
+
+                chartContainer.innerHTML = svgParts;
+            }
+
+            function actualizarPanel(resumen) {
+                panel.classList.remove('d-none');
+
+                participacionValor.textContent = `${resumen.porcentajeParticipacion.toFixed(2)}%`;
+                participacionDetalle.textContent = `${resumen.totalParticipantes} de ${resumen.totalInscritos} estudiantes con evaluación.`;
+
+                aprobadosValor.textContent = `${resumen.porcentajeAprobados.toFixed(2)}%`;
+                aprobadosDetalle.textContent = `${resumen.totalAprobados} estudiantes aprobados.`;
+
+                reprobadosValor.textContent = `${resumen.porcentajeReprobados.toFixed(2)}%`;
+                reprobadosDetalle.textContent = `${resumen.totalReprobados} estudiantes reprobados.`;
+
+                resumenInscritos.textContent = resumen.totalInscritos;
+                resumenParticipantes.textContent = resumen.totalParticipantes;
+                resumenPendientes.textContent = resumen.totalPendientes;
+
+                renderChart(resumen);
+            }
+
+            async function cargarResumen() {
+                const cuatrimestreId = cuatrimestreSelect.value;
+                const cursoId = cursoSelect.value;
+
+                if (!cuatrimestreId || !cursoId) {
+                    resetPanel();
+                    showFeedback('Selecciona un cuatrimestre y curso para ver las estadísticas.');
+                    return;
+                }
+
+                resetPanel();
+                showFeedback('Consultando estadísticas...', 'info');
+
+                try {
+                    const url = `@Url.Action("Resumen", "Estadisticas")?cuatrimestreId=${encodeURIComponent(cuatrimestreId)}&cursoId=${encodeURIComponent(cursoId)}`;
+                    const response = await fetch(url, {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+
+                    if (!response.ok) {
+                        showFeedback('No fue posible obtener las estadísticas. Intenta nuevamente.', 'danger');
+                        return;
+                    }
+
+                    const data = await response.json();
+
+                    if (!data.success) {
+                        showFeedback(data.message || 'No se encontraron datos para los filtros seleccionados.', 'warning');
+                        return;
+                    }
+
+                    hideFeedback();
+                    actualizarPanel(data.resumen);
+                } catch (error) {
+                    console.error(error);
+                    showFeedback('Ocurrió un error al consultar las estadísticas.', 'danger');
+                }
+            }
+
+            cuatrimestreSelect.addEventListener('change', event => {
+                const cuatrimestreId = event.target.value;
+                cursoSelect.value = '';
+                cargarCursos(cuatrimestreId);
+            });
+
+            cursoSelect.addEventListener('change', cargarResumen);
+
+            if (cuatrimestresCache?.length) {
+                showFeedback('Selecciona los filtros para iniciar la consulta.', 'info');
+            } else {
+                showFeedback('No se encontraron cuatrimestres configurados. Registra datos antes de consultar estadísticas.', 'warning');
+            }
+        })();
+    </script>
+}

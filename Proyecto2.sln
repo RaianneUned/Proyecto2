@@ -1,0 +1,33 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Proyecto2", "Proyecto2\Proyecto2.csproj", "{3005A959-CA97-40D5-B7E3-54DE31034C1D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Proyecto2", "Proyecto2", "{81226E01-1874-4AE2-99F2-4A4A67C4860A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Proyecto2.Api", "Proyecto2.Api\Proyecto2.Api.csproj", "{657B7498-3069-4E08-9E62-7B90C5C3D414}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{3005A959-CA97-40D5-B7E3-54DE31034C1D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3005A959-CA97-40D5-B7E3-54DE31034C1D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3005A959-CA97-40D5-B7E3-54DE31034C1D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3005A959-CA97-40D5-B7E3-54DE31034C1D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{657B7498-3069-4E08-9E62-7B90C5C3D414}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{657B7498-3069-4E08-9E62-7B90C5C3D414}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{657B7498-3069-4E08-9E62-7B90C5C3D414}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{657B7498-3069-4E08-9E62-7B90C5C3D414}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{3005A959-CA97-40D5-B7E3-54DE31034C1D} = {81226E01-1874-4AE2-99F2-4A4A67C4860A}
+	EndGlobalSection
+EndGlobal

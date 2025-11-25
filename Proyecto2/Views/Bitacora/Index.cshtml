@@ -1,0 +1,85 @@
+@model Proyecto2.Models.ViewModels.AuditLogFilterViewModel
+@{
+    ViewData["Title"] = "Bitácora del sistema";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-1">Bitácora</h1>
+        <p class="text-muted mb-0">Consulta las acciones registradas en el sistema.</p>
+    </div>
+</div>
+
+<form method="get" class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label asp-for="Usuario" class="form-label"></label>
+                <input asp-for="Usuario" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Accion" class="form-label"></label>
+                <input asp-for="Accion" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Modulo" class="form-label"></label>
+                <input asp-for="Modulo" class="form-control" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Desde" class="form-label"></label>
+                <input asp-for="Desde" class="form-control" type="date" />
+            </div>
+            <div class="col-md-3">
+                <label asp-for="Hasta" class="form-label"></label>
+                <input asp-for="Hasta" class="form-control" type="date" />
+            </div>
+            <div class="col-md-3 align-self-end">
+                <button type="submit" class="btn btn-primary w-100">Filtrar</button>
+            </div>
+            <div class="col-md-3 align-self-end">
+                <a asp-action="Index" class="btn btn-outline-secondary w-100">Limpiar filtros</a>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table align-middle table-sm">
+                <thead class="table-light">
+                    <tr>
+                        <th>Fecha</th>
+                        <th>Usuario</th>
+                        <th>Acción</th>
+                        <th>Módulo</th>
+                        <th>Descripción</th>
+                        <th>IP</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (Model.Registros.Count == 0)
+                {
+                    <tr>
+                        <td colspan="6" class="text-center text-muted py-4">No hay registros que coincidan con la búsqueda.</td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var registro in Model.Registros)
+                    {
+                        <tr>
+                            <td>@registro.FechaUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                            <td>@registro.Usuario</td>
+                            <td>@registro.Accion</td>
+                            <td>@registro.Modulo</td>
+                            <td>@registro.Descripcion</td>
+                            <td>@registro.IpAddress</td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

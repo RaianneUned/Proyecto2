@@ -1,0 +1,183 @@
+@using System.Collections.Generic
+@model Proyecto2.Models.ViewModels.CursoEditViewModel
+@{
+    ViewData["Title"] = "Editar curso";
+    var diasSemana = new Dictionary<DayOfWeek, string>
+    {
+        { DayOfWeek.Monday, "Lunes" },
+        { DayOfWeek.Tuesday, "Martes" },
+        { DayOfWeek.Wednesday, "Miércoles" },
+        { DayOfWeek.Thursday, "Jueves" },
+        { DayOfWeek.Friday, "Viernes" },
+        { DayOfWeek.Saturday, "Sábado" },
+        { DayOfWeek.Sunday, "Domingo" }
+    };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-0">Editar curso</h1>
+        <p class="text-muted mb-0">Actualiza la información del curso seleccionado.</p>
+    </div>
+    <a asp-action="Index" class="btn btn-outline-secondary">Volver al listado</a>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <form asp-action="Edit" method="post" novalidate>
+            @Html.AntiForgeryToken()
+            <input type="hidden" asp-for="Id" />
+            <div asp-validation-summary="ModelOnly" class="text-danger"></div>
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label asp-for="Codigo" class="form-label"></label>
+                    <input asp-for="Codigo" class="form-control" readonly="@(Model.TieneEstudiantes)" />
+                    @if (Model.TieneEstudiantes)
+                    {
+                        <div class="form-text">El código no puede modificarse porque el curso tiene estudiantes inscritos.</div>
+                    }
+                    <span asp-validation-for="Codigo" class="text-danger"></span>
+                </div>
+                <div class="col-md-8 mb-3">
+                    <label asp-for="Nombre" class="form-label"></label>
+                    <input asp-for="Nombre" class="form-control" />
+                    <span asp-validation-for="Nombre" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="mb-3">
+                <label asp-for="Descripcion" class="form-label"></label>
+                <textarea asp-for="Descripcion" class="form-control" rows="3"></textarea>
+                <span asp-validation-for="Descripcion" class="text-danger"></span>
+            </div>
+
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label asp-for="Creditos" class="form-label"></label>
+                    <input asp-for="Creditos" class="form-control" type="number" />
+                    <span asp-validation-for="Creditos" class="text-danger"></span>
+                </div>
+                <div class="col-md-8 mb-3">
+                    <label asp-for="CuatrimestreId" class="form-label"></label>
+                    <select asp-for="CuatrimestreId" class="form-select">
+                        <option value="">Selecciona un cuatrimestre</option>
+                        @foreach (var cuatri in Model.Cuatrimestres)
+                        {
+                            <option value="@cuatri.Id" selected="@(Model.CuatrimestreId == cuatri.Id)">
+                                @($"{cuatri.Nombre} {cuatri.Anio}")
+                            </option>
+                        }
+                    </select>
+                    <span asp-validation-for="CuatrimestreId" class="text-danger"></span>
+                </div>
+            </div>
+
+            <div class="card shadow-sm mt-4">
+                <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                    <h2 class="h5 mb-0">Horarios del curso</h2>
+                    <button type="button" class="btn btn-sm btn-outline-primary" id="agregarHorarioBtn">Agregar horario</button>
+                </div>
+                <div class="card-body">
+                    <p class="text-muted small">Actualiza los horarios disponibles para este curso.</p>
+                    <div id="horariosContainer">
+                        @for (var i = 0; i < Model.Horarios.Count; i++)
+                        {
+                            var horario = Model.Horarios[i];
+                            <div class="border rounded p-3 mb-3 horario-item" data-index="@i">
+                                <input type="hidden" name="Horarios.Index" value="@i" />
+                                <div class="row g-3 align-items-end">
+                                    <div class="col-md-4">
+                                        <label class="form-label">Día</label>
+                                        <select class="form-select" name="Horarios[@i].Dia">
+                                            <option value="">Selecciona un día</option>
+                                            @foreach (DayOfWeek dia in Enum.GetValues(typeof(DayOfWeek)))
+                                            {
+                                                var esDia = horario.Dia.HasValue && horario.Dia.Value == dia;
+                                                <option value="@dia" selected='@(esDia ? "selected" : null)'>@diasSemana[dia]</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Hora de inicio</label>
+                                        <input class="form-control" type="time" step="900" name="Horarios[@i].HoraInicio" value="@(horario.HoraInicio?.ToString("hh\\:mm"))" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">Hora de fin</label>
+                                        <input class="form-control" type="time" step="900" name="Horarios[@i].HoraFin" value="@(horario.HoraFin?.ToString("hh\\:mm"))" />
+                                    </div>
+                                    <div class="col-md-1 text-end">
+                                        <button type="button" class="btn btn-link text-danger remove-horario" title="Quitar">
+                                            <span aria-hidden="true">&times;</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <p class="text-muted small mb-3">Puedes quitar un horario con el botón de la derecha.</p>
+                </div>
+            </div>
+
+            <div class="text-end mt-3">
+                <button type="submit" class="btn btn-primary">Guardar cambios</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script id="horarioTemplate" type="text/x-template">
+        <div class="border rounded p-3 mb-3 horario-item" data-index="__index__">
+            <input type="hidden" name="Horarios.Index" value="__index__" />
+            <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label">Día</label>
+                    <select class="form-select" name="Horarios[__index__].Dia">
+                        <option value="">Selecciona un día</option>
+                        @foreach (DayOfWeek dia in Enum.GetValues(typeof(DayOfWeek)))
+                        {
+                            <text><option value="@dia">@diasSemana[dia]</option></text>
+                        }
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label">Hora de inicio</label>
+                    <input class="form-control" type="time" step="900" name="Horarios[__index__].HoraInicio" />
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label">Hora de fin</label>
+                    <input class="form-control" type="time" step="900" name="Horarios[__index__].HoraFin" />
+                </div>
+                <div class="col-md-1 text-end">
+                    <button type="button" class="btn btn-link text-danger remove-horario" title="Quitar">
+                        <span aria-hidden="true">&times;</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </script>
+    <script>
+        (() => {
+            let horarioIndex = @Model.Horarios.Count;
+            const container = document.getElementById('horariosContainer');
+            const template = document.getElementById('horarioTemplate').innerHTML;
+            document.getElementById('agregarHorarioBtn')?.addEventListener('click', () => {
+                const html = template.replace(/__index__/g, horarioIndex);
+                container.insertAdjacentHTML('beforeend', html);
+                horarioIndex++;
+            });
+
+            container?.addEventListener('click', (ev) =>
+            {
+                if (ev.target.closest('.remove-horario'))
+                {
+                    ev.preventDefault();
+                    const item = ev.target.closest('.horario-item');
+                    if (item) item.remove();
+                }
+            });
+        })();
+    </script>
+}

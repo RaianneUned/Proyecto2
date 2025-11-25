@@ -1,0 +1,72 @@
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 768px) {
+  html {
+    font-size: 16px;
+  }
+}
+
+.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
+  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
+}
+
+html {
+  position: relative;
+  min-height: 100%;
+}
+
+body {
+  margin-bottom: 60px;
+}
+
+.badge.badge-perm {
+  background-color: #ffffff !important;
+  color: #000 !important;
+  border: 1px solid #000 !important;
+}
+
+.navbar-main {
+  background: linear-gradient(90deg, #ffffff 0%, #f3f6ff 60%, #edf1ff 100%);
+  border-bottom: 1px solid rgba(28, 61, 150, 0.1);
+}
+
+.navbar-main .brand-highlight {
+  color: #1c3d96;
+}
+
+.navbar-main .nav-link {
+  color: #1c1c1c;
+  font-weight: 500;
+}
+
+.nav-link-pill {
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem !important;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.nav-link-pill:hover,
+.nav-link-pill:focus {
+  background-color: rgba(28, 61, 150, 0.12);
+  color: #0a1f63 !important;
+}
+
+.dropdown-menu-accent {
+  border-radius: 0.85rem;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  box-shadow: 0 10px 30px rgba(28, 61, 150, 0.12);
+  min-width: 15rem;
+}
+
+.dropdown-menu-accent .dropdown-item {
+  font-weight: 500;
+  padding: 0.55rem 1rem;
+}
+
+.dropdown-menu-accent .dropdown-item:hover,
+.dropdown-menu-accent .dropdown-item:focus {
+  background-color: #f0f4ff;
+  color: #0a1f63;
+}

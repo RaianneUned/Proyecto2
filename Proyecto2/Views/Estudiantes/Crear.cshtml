@@ -1,0 +1,234 @@
+@using System.Text.Json
+@model Proyecto2.Models.ViewModels.EstudianteFormViewModel
+@{
+    ViewData["Title"] = "Registrar estudiante";
+    var cuatrimestresJson = JsonSerializer.Serialize(Model.Cuatrimestres, new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    });
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-lg-10 col-xl-8">
+        <h2 class="mb-4">@ViewData["Title"]</h2>
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <form id="estudianteForm" novalidate>
+                    @Html.AntiForgeryToken()
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label for="Nombre" class="form-label">Nombre</label>
+                            <input type="text" class="form-control" id="Nombre" name="Nombre" maxlength="50" required />
+                            <div class="invalid-feedback">El nombre es obligatorio.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="Apellidos" class="form-label">Apellidos</label>
+                            <input type="text" class="form-control" id="Apellidos" name="Apellidos" maxlength="80" required />
+                            <div class="invalid-feedback">Los apellidos son obligatorios.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="Identificacion" class="form-label">Identificación</label>
+                            <input type="text" class="form-control" id="Identificacion" name="Identificacion" maxlength="20" required />
+                            <div class="invalid-feedback">La identificación es obligatoria.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="FechaNacimiento" class="form-label">Fecha de nacimiento</label>
+                            <input type="date" class="form-control" id="FechaNacimiento" name="FechaNacimiento" required />
+                            <div class="invalid-feedback">Selecciona una fecha válida.</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="Provincia" class="form-label">Provincia</label>
+                            <input type="text" class="form-control" id="Provincia" name="Provincia" maxlength="60" required />
+                            <div class="invalid-feedback">La provincia es obligatoria.</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="Canton" class="form-label">Cantón</label>
+                            <input type="text" class="form-control" id="Canton" name="Canton" maxlength="60" required />
+                            <div class="invalid-feedback">El cantón es obligatorio.</div>
+                        </div>
+                        <div class="col-md-4">
+                            <label for="Distrito" class="form-label">Distrito</label>
+                            <input type="text" class="form-control" id="Distrito" name="Distrito" maxlength="60" required />
+                            <div class="invalid-feedback">El distrito es obligatorio.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="Email" class="form-label">Correo electrónico</label>
+                            <input type="email" class="form-control" id="Email" name="Email" maxlength="120" required />
+                            <div class="invalid-feedback">Ingresa un correo válido.</div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="CuatrimestreId" class="form-label">Cuatrimestre</label>
+                            <select id="CuatrimestreId" class="form-select" required>
+                                <option value="">Selecciona...</option>
+                                @foreach (var item in Model.Cuatrimestres.OrderByDescending(c => c.Anio).ThenBy(c => c.Nombre))
+                                {
+                                    <option value="@item.Id">@item.Nombre (@item.Anio)</option>
+                                }
+                            </select>
+                            <div class="invalid-feedback">Selecciona un cuatrimestre.</div>
+                        </div>
+                    </div>
+
+                    <div class="mt-4">
+                        <label class="form-label">Cursos matriculados</label>
+                        <div id="CursosContainer" class="row gy-2">
+                            <div class="col-12">
+                                <span class="text-muted">Selecciona un cuatrimestre para ver los cursos disponibles.</span>
+                            </div>
+                        </div>
+                        <div id="CursosValidation" class="text-danger small mt-1 d-none">
+                            Debes seleccionar al menos un curso.
+                        </div>
+                    </div>
+
+                    <div id="formFeedback" class="alert d-none mt-4" role="alert"></div>
+
+                    <div class="d-flex justify-content-end mt-4">
+                        <button type="submit" class="btn btn-primary" id="submitBtn">Registrar estudiante</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const cuatrimestres = JSON.parse('@Html.Raw(cuatrimestresJson)');
+            const form = document.getElementById('estudianteForm');
+            const feedback = document.getElementById('formFeedback');
+            const cursosContainer = document.getElementById('CursosContainer');
+            const cursosValidation = document.getElementById('CursosValidation');
+            const cuatrimestreSelect = document.getElementById('CuatrimestreId');
+            const submitBtn = document.getElementById('submitBtn');
+
+            function clearCourses(message) {
+                cursosContainer.innerHTML = '';
+                const col = document.createElement('div');
+                col.className = 'col-12';
+                col.innerHTML = `<span class="text-muted">${message}</span>`;
+                cursosContainer.appendChild(col);
+                cursosValidation.classList.add('d-none');
+            }
+
+            function renderCourses(cuatrimestreId) {
+                const selected = cuatrimestres.find(c => c.id === cuatrimestreId);
+                if (!selected) {
+                    clearCourses('Selecciona un cuatrimestre para ver los cursos disponibles.');
+                    return;
+                }
+
+                if (!selected.cursos || selected.cursos.length === 0) {
+                    clearCourses('No hay cursos configurados para este cuatrimestre.');
+                    return;
+                }
+
+                cursosContainer.innerHTML = '';
+                selected.cursos.forEach(curso => {
+                    const col = document.createElement('div');
+                    col.className = 'col-md-6';
+
+                    const checkboxId = `curso_${curso.id}`;
+                    col.innerHTML = `
+                        <div class="form-check">
+                            <input class="form-check-input curso-checkbox" type="checkbox" value="${curso.id}" id="${checkboxId}">
+                            <label class="form-check-label" for="${checkboxId}">
+                                <strong>${curso.codigo}</strong> - ${curso.nombre}
+                            </label>
+                        </div>
+                    `;
+
+                    cursosContainer.appendChild(col);
+                });
+            }
+
+            function showFeedback(message, isSuccess) {
+                feedback.classList.remove('d-none', 'alert-success', 'alert-danger');
+                feedback.classList.add(isSuccess ? 'alert-success' : 'alert-danger');
+                feedback.textContent = message;
+            }
+
+            function getSelectedCourseIds() {
+                return Array.from(document.querySelectorAll('.curso-checkbox:checked')).map(input => input.value);
+            }
+
+            cuatrimestreSelect.addEventListener('change', () => {
+                const value = cuatrimestreSelect.value;
+                if (!value) {
+                    clearCourses('Selecciona un cuatrimestre para ver los cursos disponibles.');
+                } else {
+                    renderCourses(value);
+                }
+            });
+
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                feedback.classList.add('d-none');
+                cursosValidation.classList.add('d-none');
+
+                if (!form.checkValidity()) {
+                    form.classList.add('was-validated');
+                    form.reportValidity();
+                    return;
+                }
+
+                const selectedCourses = getSelectedCourseIds();
+                if (selectedCourses.length === 0) {
+                    cursosValidation.classList.remove('d-none');
+                    cursosValidation.textContent = 'Debes seleccionar al menos un curso.';
+                    return;
+                }
+
+                submitBtn.disabled = true;
+                const token = form.querySelector('input[name="__RequestVerificationToken"]').value;
+
+                const payload = {
+                    nombre: form.Nombre.value.trim(),
+                    apellidos: form.Apellidos.value.trim(),
+                    identificacion: form.Identificacion.value.trim(),
+                    fechaNacimiento: form.FechaNacimiento.value,
+                    provincia: form.Provincia.value.trim(),
+                    canton: form.Canton.value.trim(),
+                    distrito: form.Distrito.value.trim(),
+                    email: form.Email.value.trim(),
+                    cuatrimestreId: cuatrimestreSelect.value,
+                    cursoIds: selectedCourses
+                };
+
+                try {
+                    const response = await fetch('@Url.Action("Crear", "Estudiantes")', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'RequestVerificationToken': token
+                        },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        showFeedback('No fue posible completar la solicitud. Intenta nuevamente.', false);
+                        return;
+                    }
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        showFeedback(data.message ?? 'Estudiante registrado correctamente.', true);
+                        form.reset();
+                        form.classList.remove('was-validated');
+                        clearCourses('Selecciona un cuatrimestre para ver los cursos disponibles.');
+                    } else {
+                        showFeedback(data.message ?? 'Ocurrió un problema al registrar el estudiante.', false);
+                    }
+                } catch (error) {
+                    console.error(error);
+                    showFeedback('No fue posible conectar con el servidor. Intenta nuevamente.', false);
+                } finally {
+                    submitBtn.disabled = false;
+                }
+            });
+        })();
+    </script>
+}

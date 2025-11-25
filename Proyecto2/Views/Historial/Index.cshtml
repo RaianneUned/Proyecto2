@@ -1,0 +1,447 @@
+@{
+    ViewData["Title"] = "Historial académico";
+    var allowSearch = ViewBag.AllowSearch is bool flag ? flag : true;
+    var studentId = ViewBag.StudentId as string ?? string.Empty;
+}
+
+<div id="historialRoot" data-allow-search="@(allowSearch.ToString().ToLowerInvariant())" data-student-id="@studentId">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h1 class="h3 mb-1">Historial académico</h1>
+            <p class="text-muted mb-0">@(!allowSearch ? "Revisa tu desempeño académico por cuatrimestre." : "Busca un estudiante y visualiza su rendimiento por cuatrimestre.")</p>
+        </div>
+    </div>
+
+    @if (allowSearch)
+    {
+        <div id="searchSection" class="card shadow-sm mb-4">
+            <div class="card-body">
+                <div class="row g-3 align-items-end">
+                    <div class="col-md-8 col-lg-6">
+                        <label class="form-label" for="buscarEstudianteInput">Nombre, identificación o matrícula</label>
+                        <input type="text" id="buscarEstudianteInput" class="form-control" placeholder="Ej: Juan, 01010101, MAT-123" autocomplete="off" />
+                        <div class="form-text text-muted">Escribe al menos 2 caracteres para mostrar sugerencias.</div>
+                    </div>
+                    <div class="col-md-4 col-lg-3">
+                        <button class="btn btn-primary w-100" id="buscarEstudianteBtn">Buscar</button>
+                    </div>
+                </div>
+                <div id="resultadosEstudiantes" class="list-group mt-3 d-none"></div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="alert alert-light border shadow-sm mb-4">
+            Ingresa para consultar tu rendimiento y aplicar filtros personalizados.
+        </div>
+    }
+
+<div id="alertaHistorial" class="alert alert-info d-none"></div>
+
+<div id="historialWrapper" class="d-none">
+    <div class="card shadow-sm mb-4">
+        <div class="card-body d-flex flex-wrap justify-content-between align-items-center">
+            <div>
+                <h2 class="h4 mb-1" id="historialNombre"></h2>
+                <div class="text-muted">
+                    <span id="historialIdentificacion"></span> · <span id="historialEmail"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm mb-4">
+        <div class="card-header bg-transparent">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <h3 class="h5 mb-0">Promedios por cuatrimestre</h3>
+                    <small class="text-muted">Selecciona un rango de fechas o cursos para actualizar el gráfico.</small>
+                </div>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3 mb-3">
+                <div class="col-md-4">
+                    <label class="form-label" for="filterStart">Desde</label>
+                    <input type="date" id="filterStart" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="filterEnd">Hasta</label>
+                    <input type="date" id="filterEnd" class="form-control" />
+                </div>
+                <div class="col-md-4">
+                    <label class="form-label" for="filterCursos">Cursos</label>
+                    <select id="filterCursos" class="form-select" multiple></select>
+                    <div class="form-text">Selecciona uno o varios cursos (vacío = todos).</div>
+                </div>
+            </div>
+            <canvas id="historialChart" height="120"></canvas>
+        </div>
+    </div>
+
+    <div id="historialCuatrimestres" class="accordion"></div>
+</div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const root = document.getElementById('historialRoot');
+        const inputBuscar = document.getElementById('buscarEstudianteInput');
+        const btnBuscar = document.getElementById('buscarEstudianteBtn');
+        const resultados = document.getElementById('resultadosEstudiantes');
+        const alerta = document.getElementById('alertaHistorial');
+        const wrapper = document.getElementById('historialWrapper');
+        const nombreEl = document.getElementById('historialNombre');
+        const identificacionEl = document.getElementById('historialIdentificacion');
+        const emailEl = document.getElementById('historialEmail');
+        const cuatrimestresEl = document.getElementById('historialCuatrimestres');
+        const filterStart = document.getElementById('filterStart');
+        const filterEnd = document.getElementById('filterEnd');
+        const filterCursos = document.getElementById('filterCursos');
+
+        const allowSearch = root?.dataset?.allowSearch === 'true';
+        const defaultStudentId = root?.dataset?.studentId;
+
+        let chartInstance = null;
+        let searchTimer = null;
+        let historialOriginal = null;
+        let autoRefreshTimer = null;
+        let activeStudentId = null;
+        const AUTO_REFRESH_MS = 30000;
+
+        if (btnBuscar) {
+            btnBuscar.addEventListener('click', () => {
+                buscarEstudiantes(inputBuscar?.value ?? '');
+            });
+        }
+
+        if (inputBuscar) {
+            inputBuscar.addEventListener('keydown', (ev) => {
+                if (ev.key === 'Enter') {
+                    ev.preventDefault();
+                    buscarEstudiantes(inputBuscar.value);
+                }
+            });
+
+            inputBuscar.addEventListener('input', () => {
+                resultados?.classList.add('d-none');
+                clearTimeout(searchTimer);
+                const term = inputBuscar.value;
+                if (!term || term.trim().length < 2) {
+                    return;
+                }
+                searchTimer = setTimeout(() => buscarEstudiantes(term), 350);
+            });
+        }
+
+        async function buscarEstudiantes(term) {
+            if (resultados) {
+                resultados.innerHTML = '';
+                resultados.classList.add('d-none');
+            }
+            if (!term || term.trim().length < 2) {
+                showAlert('Ingresa al menos 2 caracteres para buscar.');
+                return;
+            }
+
+            try {
+                const resp = await fetch(`@Url.Action("BuscarEstudiantes", "Historial")?term=${encodeURIComponent(term)}`);
+                if (!resp.ok) throw new Error('No fue posible realizar la búsqueda.');
+                const data = await resp.json();
+                renderResultados(data);
+            } catch (err) {
+                showAlert(err.message, 'danger');
+            }
+        }
+
+        function renderResultados(items) {
+            if (!resultados) {
+                return;
+            }
+            if (!items || items.length === 0) {
+                showAlert('No se encontraron estudiantes con esos criterios.', 'warning');
+                return;
+            }
+
+            resultados.innerHTML = '';
+            items.forEach(item => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-start';
+                btn.innerHTML = `<div>
+                        <div class="fw-semibold">${item.nombreCompleto}</div>
+                        <small class="text-muted">${item.identificacion} · ${item.email ?? 'Sin correo'}</small>
+                    </div>
+                    <span class="badge bg-primary rounded-pill">Ver historial</span>`;
+                btn.addEventListener('click', () => cargarHistorial(item.id));
+                resultados.appendChild(btn);
+            });
+            resultados.classList.remove('d-none');
+            hideAlert();
+        }
+
+        async function cargarHistorial(estudianteId, options = {}) {
+            const { silent = false } = options;
+            if (!estudianteId) {
+                return;
+            }
+
+            resultados?.classList.add('d-none');
+            if (!silent) {
+                showAlert('Cargando historial...', 'info');
+            }
+            try {
+                const resp = await fetch(`@Url.Action("Estudiante", "Historial")?estudianteId=${estudianteId}`);
+                if (!resp.ok) throw new Error('No fue posible obtener el historial del estudiante.');
+                const data = await resp.json();
+                if (!(data?.success ?? false) || !data.estudiante) {
+                    throw new Error(data?.message ?? 'No se encontraron datos para este estudiante.');
+                }
+                if (!silent) {
+                    hideAlert();
+                }
+                renderHistorial(data, { silent });
+                startAutoRefresh(estudianteId);
+            } catch (err) {
+                if (!silent) {
+                    showAlert(err.message, 'danger');
+                }
+            }
+        }
+
+        if (!allowSearch && defaultStudentId) {
+            document.getElementById('resultadosEstudiantes')?.classList.add('d-none');
+            document.getElementById('buscarEstudianteBtn')?.classList.add('d-none');
+            cargarHistorial(defaultStudentId);
+        }
+
+        function renderHistorial(payload, options = {}) {
+            const { silent = false } = options;
+            if (!payload || !payload.estudiante) {
+                if (!silent) {
+                    showAlert('No hay información de historial para este estudiante.', 'warning');
+                }
+                wrapper.classList.add('d-none');
+                return;
+            }
+
+            const estudiante = payload.estudiante;
+            historialOriginal = payload;
+            nombreEl.textContent = estudiante.nombreCompleto;
+            identificacionEl.textContent = estudiante.identificacion;
+            emailEl.textContent = estudiante.email ?? 'Sin correo';
+            wrapper.classList.remove('d-none');
+
+            populateCursoFilter(estudiante.cuatrimestres);
+            applyFilters();
+        }
+
+        function populateCursoFilter(cuatrimestres) {
+            if (!filterCursos) {
+                return;
+            }
+
+            const cursosMap = new Map();
+            (cuatrimestres ?? []).forEach(ct => {
+                (ct.cursos ?? []).forEach(curso => {
+                    if (!cursosMap.has(curso.cursoId)) {
+                        cursosMap.set(curso.cursoId, `${curso.codigo} - ${curso.nombre}`);
+                    }
+                });
+            });
+
+            filterCursos.innerHTML = '';
+            cursosMap.forEach((label, value) => {
+                const option = document.createElement('option');
+                option.value = value;
+                option.textContent = label;
+                filterCursos.appendChild(option);
+            });
+        }
+
+        function renderCuatrimestres(cuatrimestres) {
+            cuatrimestresEl.innerHTML = '';
+
+            if (!cuatrimestres || cuatrimestres.length === 0) {
+                cuatrimestresEl.innerHTML = '<div class="alert alert-light mb-0">El estudiante no tiene evaluaciones registradas.</div>';
+                return;
+            }
+
+            cuatrimestres.forEach((ct, index) => {
+                const item = document.createElement('div');
+                item.className = 'accordion-item';
+                const headerId = `historialHeading${index}`;
+                const collapseId = `historialCollapse${index}`;
+                item.innerHTML = `
+                    <h2 class="accordion-header" id="${headerId}">
+                        <button class="accordion-button ${index === 0 ? '' : 'collapsed'}" type="button" data-bs-toggle="collapse" data-bs-target="#${collapseId}" aria-expanded="${index === 0}" aria-controls="${collapseId}">
+                            ${ct.nombre} ${ct.anio}
+                        </button>
+                    </h2>
+                    <div id="${collapseId}" class="accordion-collapse collapse ${index === 0 ? 'show' : ''}" aria-labelledby="${headerId}">
+                        <div class="accordion-body p-0">
+                            ${renderTablaCursos(ct.cursos)}
+                        </div>
+                    </div>`;
+                cuatrimestresEl.appendChild(item);
+            });
+        }
+
+        function renderTablaCursos(cursos) {
+            if (!cursos || cursos.length === 0) {
+                return '<div class="p-3 text-muted">Sin cursos registrados para este cuatrimestre.</div>';
+            }
+
+            const rows = cursos.map(curso => `
+                <tr>
+                    <td>${curso.codigo}</td>
+                    <td>${curso.nombre}</td>
+                    <td>${typeof curso.nota === 'number' ? curso.nota.toFixed(2) : '—'}</td>
+                    <td>
+                        <span class="badge ${badgeEstadoClass(curso.estado)}">${curso.estado}</span>
+                    </td>
+                    <td>${curso.fechaRegistro ? new Date(curso.fechaRegistro).toLocaleDateString() : '—'}</td>
+                </tr>`).join('');
+
+            return `<div class="table-responsive">
+                <table class="table table-striped mb-0 align-middle">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Código</th>
+                            <th>Curso</th>
+                            <th>Nota</th>
+                            <th>Estado</th>
+                            <th>Fecha</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>`;
+        }
+
+        function badgeEstadoClass(estado) {
+            switch ((estado ?? '').toLowerCase()) {
+                case 'aprobado':
+                    return 'bg-success';
+                case 'reprobado':
+                    return 'bg-danger';
+                case 'pendiente':
+                    return 'bg-warning text-dark';
+                default:
+                    return 'bg-secondary';
+            }
+        }
+
+        function renderChart(points) {
+            const ctx = document.getElementById('historialChart').getContext('2d');
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            if (!points || points.length === 0) {
+                ctx.font = '14px sans-serif';
+                ctx.fillText('Sin datos suficientes para mostrar el gráfico.', 10, 50);
+                return;
+            }
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: points.map(p => p.label),
+                    datasets: [{
+                        label: 'Promedio',
+                        data: points.map(p => p.promedio),
+                        borderColor: '#0d6efd',
+                        backgroundColor: 'rgba(13, 110, 253, 0.15)',
+                        borderWidth: 2,
+                        tension: 0.2,
+                        fill: true
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 100
+                        }
+                    }
+                }
+            });
+        }
+
+        function applyFilters() {
+            if (!historialOriginal || !historialOriginal.estudiante) {
+                return;
+            }
+
+            const estudiante = historialOriginal.estudiante;
+            const startDate = filterStart?.value ? new Date(filterStart.value) : null;
+            const endDate = filterEnd?.value ? new Date(filterEnd.value) : null;
+            const selectedCourses = filterCursos ? Array.from(filterCursos.selectedOptions).map(opt => opt.value) : [];
+            const filterByCourses = selectedCourses.length > 0;
+
+            const filteredCuatrimestres = (estudiante.cuatrimestres ?? []).map(ct => {
+                const cursos = (ct.cursos ?? []).filter(curso =>
+                {
+                    const fecha = curso.fechaRegistro ? new Date(curso.fechaRegistro) : null;
+                    if (startDate && fecha && fecha < startDate) {
+                        return false;
+                    }
+                    if (endDate && fecha && fecha > endDate) {
+                        return false;
+                    }
+                    if (filterByCourses && !selectedCourses.includes(curso.cursoId)) {
+                        return false;
+                    }
+                    return true;
+                });
+                return { ...ct, cursos };
+            }).filter(ct => ct.cursos.length > 0);
+
+            renderCuatrimestres(filteredCuatrimestres);
+
+            const chartPoints = filteredCuatrimestres.map(ct => {
+                const notas = ct.cursos.filter(c => typeof c.nota === 'number').map(c => c.nota);
+                const promedio = notas.length === 0 ? 0 : Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 100) / 100;
+                return { label: `${ct.nombre} ${ct.anio}`, promedio };
+            });
+
+            renderChart(chartPoints);
+        }
+
+        function startAutoRefresh(estudianteId) {
+            activeStudentId = estudianteId;
+            if (autoRefreshTimer) {
+                clearInterval(autoRefreshTimer);
+            }
+            autoRefreshTimer = setInterval(() => {
+                if (activeStudentId) {
+                    cargarHistorial(activeStudentId, { silent: true });
+                }
+            }, AUTO_REFRESH_MS);
+        }
+
+        filterStart?.addEventListener('change', applyFilters);
+        filterEnd?.addEventListener('change', applyFilters);
+        filterCursos?.addEventListener('change', applyFilters);
+
+        function showAlert(message, type = 'info') {
+            alerta.textContent = message;
+            alerta.className = `alert alert-${type}`;
+            alerta.classList.remove('d-none');
+        }
+
+        window.addEventListener('beforeunload', () => {
+            if (autoRefreshTimer) {
+                clearInterval(autoRefreshTimer);
+            }
+        });
+
+        function hideAlert() {
+            alerta.classList.add('d-none');
+        }
+    </script>
+}

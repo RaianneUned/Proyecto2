@@ -1,0 +1,102 @@
+@model Proyecto2.Models.LoginViewModel
+@{
+    ViewData["Title"] = "Ingreso de Docente";
+    var returnUrl = ViewData["ReturnUrl"]?.ToString() ?? Url.Action("Index", "Home");
+}
+
+<div class="row justify-content-center mt-5">
+    <div class="col-md-6 col-lg-4">
+        <h2 class="text-center mb-4">@ViewData["Title"]</h2>
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <form id="loginForm" asp-action="Login" method="post" novalidate>
+                    <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+                    <div id="loginFeedback" class="alert @(string.IsNullOrEmpty(ViewBag.LoginError as string) ? "d-none" : "alert-danger") py-2" role="alert">
+                        @(ViewBag.LoginError as string)
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="UserName" class="form-label"></label>
+                        <input asp-for="UserName" class="form-control" autocomplete="username" />
+                        <span asp-validation-for="UserName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="mb-3">
+                        <label asp-for="Password" class="form-label"></label>
+                        <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                        <span asp-validation-for="Password" class="text-danger small"></span>
+                    </div>
+
+                    <div class="form-check mb-3">
+                        <input asp-for="RememberMe" class="form-check-input" />
+                        <label asp-for="RememberMe" class="form-check-label"></label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary w-100">Ingresar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const form = document.getElementById('loginForm');
+            const feedback = document.getElementById('loginFeedback');
+
+            function showFeedback(message, isSuccess) {
+                feedback.classList.remove('d-none', 'alert-danger', 'alert-success');
+                feedback.classList.add(isSuccess ? 'alert-success' : 'alert-danger');
+                feedback.textContent = message;
+            }
+
+            form.addEventListener('submit', async (event) => {
+                event.preventDefault();
+
+                const formData = new FormData(form);
+                const userName = (formData.get('UserName') || '').toString().trim();
+                const password = (formData.get('Password') || '').toString().trim();
+
+                if (!userName || !password) {
+                    showFeedback('Debes ingresar usuario y contraseña.', false);
+                    return;
+                }
+
+                formData.set('UserName', userName);
+                formData.set('Password', password);
+
+                try {
+                    const response = await fetch(form.action, {
+                        method: 'POST',
+                        headers: {
+                            'X-Requested-With': 'XMLHttpRequest'
+                        },
+                        body: formData
+                    });
+
+                    if (!response.ok) {
+                        showFeedback('Ocurrió un problema al contactar el servidor.', false);
+                        return;
+                    }
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        showFeedback('Autenticación exitosa. Redirigiendo...', true);
+                        setTimeout(() => {
+                            window.location.href = data.redirectUrl;
+                        }, 500);
+                    } else {
+                        showFeedback(data.message || 'Credenciales inválidas.', false);
+                    }
+                } catch (error) {
+                    console.error(error);
+                    showFeedback('No fue posible completar la solicitud. Intenta nuevamente.', false);
+                }
+            });
+        })();
+    </script>
+}

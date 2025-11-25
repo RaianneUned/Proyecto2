@@ -1,0 +1,138 @@
+﻿@using Proyecto2.Authorization
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - Proyecto2</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/Proyecto2.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-main shadow-sm mb-3">
+            <div class="container-fluid">
+                <a class="navbar-brand d-flex align-items-center brand-highlight" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="fw-bold">Proyecto2</span>
+                    <small class="text-muted ms-2 d-none d-md-inline">Panel académico</small>
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
+                        aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between align-items-center w-100">
+                    @{
+                        var canManageEstudiantes = User?.HasClaim(CustomClaimTypes.Permission, PermissionCodes.ManageEstudiantes) ?? false;
+                        var canManageCursos = User?.HasClaim(CustomClaimTypes.Permission, PermissionCodes.ManageCursos) ?? false;
+                        var canManageEvaluaciones = User?.HasClaim(CustomClaimTypes.Permission, PermissionCodes.ManageEvaluaciones) ?? false;
+                        var canViewEstadisticas = User?.HasClaim(CustomClaimTypes.Permission, PermissionCodes.ViewEstadisticas) ?? false;
+                        var canViewHistorial = User?.HasClaim(CustomClaimTypes.Permission, PermissionCodes.ViewHistorial) ?? false;
+                        var canViewBitacora = User?.HasClaim(CustomClaimTypes.Permission, PermissionCodes.ViewAuditLogs) ?? false;
+                        var canManageUsers = User?.HasClaim(CustomClaimTypes.Permission, PermissionCodes.ManageUsers) ?? false;
+                        var canManageRoles = User?.HasClaim(CustomClaimTypes.Permission, PermissionCodes.ManageRoles) ?? false;
+
+                        var showAcademico = canManageEstudiantes || canManageCursos || canManageEvaluaciones || canViewHistorial;
+                        var showAnalitica = canViewEstadisticas;
+                        var showSeguridad = canManageUsers || canManageRoles || canViewBitacora;
+                    }
+                    <ul class="navbar-nav flex-wrap align-items-center gap-1 me-auto">
+                        <li class="nav-item me-lg-2">
+                            <a class="nav-link nav-link-pill" asp-area="" asp-controller="Home" asp-action="Index">Inicio</a>
+                        </li>
+                        @if (showAcademico)
+                        {
+                            <li class="nav-item dropdown me-lg-2">
+                                <a class="nav-link nav-link-pill dropdown-toggle" href="#" id="academicoMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Gestión académica
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-accent" aria-labelledby="academicoMenu">
+                                    @if (canManageEstudiantes)
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Estudiantes" asp-action="Crear">Registrar estudiantes</a></li>
+                                    }
+                                    @if (canManageCursos)
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Cursos" asp-action="Index">Cursos registrados</a></li>
+                                    }
+                                    @if (canManageEvaluaciones)
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Evaluaciones" asp-action="Index">Evaluaciones</a></li>
+                                    }
+                                    @if (canViewHistorial)
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Historial" asp-action="Index">Historial académico</a></li>
+                                    }
+                                </ul>
+                            </li>
+                        }
+                        @if (showAnalitica)
+                        {
+                            <li class="nav-item dropdown me-lg-2">
+                                <a class="nav-link nav-link-pill dropdown-toggle" href="#" id="analiticaMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Análisis
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-accent" aria-labelledby="analiticaMenu">
+                                    @if (canViewEstadisticas)
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Estadisticas" asp-action="Index">Estadísticas</a></li>
+                                    }
+                                </ul>
+                            </li>
+                        }
+                        @if (showSeguridad)
+                        {
+                            <li class="nav-item dropdown me-lg-2">
+                                <a class="nav-link nav-link-pill dropdown-toggle" href="#" id="seguridadMenu" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                    Seguridad
+                                </a>
+                                <ul class="dropdown-menu dropdown-menu-accent" aria-labelledby="seguridadMenu">
+                                    <li><a class="dropdown-item" asp-controller="Security" asp-action="Index">Usuarios y roles</a></li>
+                                    @if (canViewBitacora)
+                                    {
+                                        <li><a class="dropdown-item" asp-controller="Bitacora" asp-action="Index">Bitácora</a></li>
+                                    }
+                                </ul>
+                            </li>
+                        }
+                    </ul>
+                    <ul class="navbar-nav ms-auto align-items-center gap-2">
+                        @if (User?.Identity?.IsAuthenticated ?? false)
+                        {
+                            <li class="nav-item d-flex align-items-center me-2">
+                                <span class="navbar-text small text-muted">Hola, @User.Identity?.Name</span>
+                            </li>
+                            <li class="nav-item">
+                                <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                    <button type="submit" class="btn btn-sm btn-outline-light text-dark">Cerrar sesión</button>
+                                </form>
+                            </li>
+                        }
+                        else
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link nav-link-pill" asp-controller="Account" asp-action="Login">Ingresar</a>
+                            </li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        </nav>
+    </header>
+    <div class="container">
+        <main role="main" class="pb-3">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted">
+        <div class="container">
+            &copy; 2025 - Proyecto2
+        </div>
+    </footer>
+    <script src="~/lib/jquery/dist/jquery.min.js"></script>
+    <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

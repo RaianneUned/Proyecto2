@@ -1,0 +1,172 @@
+@model IList<Proyecto2.Models.ViewModels.CursoListItemViewModel>
+@{
+    ViewData["Title"] = "Cursos";
+}
+
+@functions {
+    private static string ObtenerNombreDia(DayOfWeek dia) => dia switch
+    {
+        DayOfWeek.Monday => "Lunes",
+        DayOfWeek.Tuesday => "Martes",
+        DayOfWeek.Wednesday => "Miércoles",
+        DayOfWeek.Thursday => "Jueves",
+        DayOfWeek.Friday => "Viernes",
+        DayOfWeek.Saturday => "Sábado",
+        DayOfWeek.Sunday => "Domingo",
+        _ => dia.ToString()
+    };
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <h1 class="h3 mb-1">Cursos registrados</h1>
+        <p class="text-muted mb-0">Administra la oferta académica disponible.</p>
+    </div>
+    <a asp-action="Create" class="btn btn-primary">Nuevo curso</a>
+</div>
+
+@if (ViewBag.SuccessMessage is string success && !string.IsNullOrWhiteSpace(success))
+{
+    <div class="alert alert-success">@success</div>
+}
+
+@if (ViewBag.ErrorMessage is string error && !string.IsNullOrWhiteSpace(error))
+{
+    <div class="alert alert-danger">@error</div>
+}
+
+@if (Model.Count == 0)
+{
+    <div class="alert alert-light border text-muted">
+        Aún no hay cursos registrados. Comienza creando uno nuevo.
+    </div>
+}
+else
+{
+    <div class="row g-3">
+        @foreach (var curso in Model)
+        {
+            <div class="col-12 col-md-6 col-xxl-4">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-start mb-2">
+                            <div>
+                                <div class="badge bg-primary mb-2">@curso.Codigo</div>
+                                <h5 class="card-title mb-1">@curso.Nombre</h5>
+                                <p class="text-muted small mb-0">
+                                    <strong>Cuatrimestre:</strong> @curso.Cuatrimestre<br />
+                                    <strong>Créditos:</strong> @curso.Creditos
+                                </p>
+                            </div>
+                            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                                Acciones
+                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end">
+                                <li>
+                                    <a class="dropdown-item" asp-action="Edit" asp-route-id="@curso.Id">Editar</a>
+                                </li>
+                                <li>
+                                    <a class="dropdown-item" asp-action="Gestion" asp-route-id="@curso.Id">Asignar docentes</a>
+                                </li>
+                                <li><hr class="dropdown-divider" /></li>
+                                <li>
+                                    <button class="dropdown-item text-danger"
+                                            type="button"
+                                            @(curso.TieneEstudiantes ? "disabled" : "")
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#confirmDeleteModal"
+                                            data-curso-id="@curso.Id"
+                                            data-curso-nombre="@curso.Nombre">
+                                        Eliminar
+                                    </button>
+                                </li>
+                            </ul>
+                        </div>
+
+                        <div class="mt-3 flex-grow-1">
+                            <p class="text-muted small mb-1">Horarios</p>
+                            @if (curso.Horarios.Count == 0)
+                            {
+                                <div class="alert alert-light border text-muted small mb-3">
+                                    Aún no has definido horarios.
+                                </div>
+                            }
+                            else
+                            {
+                                <ul class="list-unstyled small mb-3">
+                                    @foreach (var horario in curso.Horarios)
+                                    {
+                                        <li>
+                                            <strong>@ObtenerNombreDia(horario.Dia):</strong>
+                                            @horario.HoraInicio.ToString("hh\\:mm") - @horario.HoraFin.ToString("hh\\:mm")
+                                        </li>
+                                    }
+                                </ul>
+                            }
+
+                            <p class="text-muted small mb-2">Docentes asignados</p>
+                            @if (curso.DocentesAsignados.Count == 0)
+                            {
+                                <div class="alert alert-light border text-muted small mb-0">
+                                    Aún no hay docentes asignados.
+                                </div>
+                            }
+                            else
+                            {
+                                foreach (var docente in curso.DocentesAsignados)
+                                {
+                                    <span class="badge bg-secondary me-1 mb-1">@docente</span>
+                                }
+                            }
+                        </div>
+
+                        @if (curso.TieneEstudiantes)
+                        {
+                            <div class="text-warning small mt-3">
+                                Este curso ya tiene estudiantes inscritos.
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<div class="modal fade" id="confirmDeleteModal" tabindex="-1" aria-labelledby="confirmDeleteTitle" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="confirmDeleteTitle">Eliminar curso</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+            </div>
+            <div class="modal-body">
+                <p class="mb-1">¿Estás seguro de eliminar el curso <strong id="cursoNombreEliminar"></strong>?</p>
+                <p class="text-muted small mb-0">Esta acción no se puede deshacer.</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <form id="deleteCursoForm" asp-action="Delete" method="post">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="id" id="cursoIdEliminar" />
+                    <button type="submit" class="btn btn-danger">Eliminar</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const deleteModal = document.getElementById('confirmDeleteModal');
+        if (deleteModal) {
+            deleteModal.addEventListener('show.bs.modal', event => {
+                const button = event.relatedTarget;
+                const nombre = button?.getAttribute('data-curso-nombre');
+                const id = button?.getAttribute('data-curso-id');
+                document.getElementById('cursoNombreEliminar').textContent = nombre ?? '';
+                document.getElementById('cursoIdEliminar').value = id ?? '';
+            });
+        }
+    </script>
+}

@@ -1,0 +1,57 @@
+@model RoleFormViewModel
+@{
+    ViewData["Title"] = "Crear rol";
+}
+
+<h1 class="h3 mb-3">Crear rol</h1>
+
+<form asp-action="Create" method="post" class="card shadow-sm">
+    <div class="card-body">
+        <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
+
+        <div class="mb-3">
+            <label asp-for="Name" class="form-label"></label>
+            <input asp-for="Name" class="form-control" />
+            <span asp-validation-for="Name" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label asp-for="Description" class="form-label"></label>
+            <textarea asp-for="Description" class="form-control" rows="2"></textarea>
+            <span asp-validation-for="Description" class="text-danger"></span>
+        </div>
+
+        <div class="mb-3">
+            <label class="form-label">Permisos disponibles</label>
+            <div class="row">
+                @foreach (var permission in Model.PermissionOptions)
+                {
+                    <div class="col-md-6 mb-2">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input"
+                                   type="checkbox"
+                                   name="SelectedPermissionIds"
+                                   id="perm_@permission.Id"
+                                   value="@permission.Id"
+                                   @(Model.SelectedPermissionIds.Contains(permission.Id) ? "checked" : string.Empty) />
+                            <label class="form-check-label text-dark" for="perm_@permission.Id">
+                                <strong>@permission.Name</strong><br />
+                                <small class="text-muted">@permission.Description</small>
+                            </label>
+                        </div>
+                    </div>
+                }
+            </div>
+            <span asp-validation-for="SelectedPermissionIds" class="text-danger"></span>
+        </div>
+    </div>
+
+    <div class="card-footer text-end">
+        <a asp-action="Index" class="btn btn-outline-secondary me-2">Cancelar</a>
+        <button type="submit" class="btn btn-primary">Guardar</button>
+    </div>
+</form>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

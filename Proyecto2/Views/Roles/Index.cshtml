@@ -1,0 +1,65 @@
+@model RolesIndexViewModel
+@{
+    ViewData["Title"] = "Roles";
+}
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h1 class="h3 mb-0">Roles</h1>
+    <a asp-action="Create" class="btn btn-primary">Nuevo rol</a>
+</div>
+
+@if (TempData["SuccessMessage"] is string message && !string.IsNullOrWhiteSpace(message))
+{
+    <div class="alert alert-success">@message</div>
+}
+
+<div class="card shadow-sm">
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table align-middle">
+                <thead>
+                    <tr>
+                        <th>Nombre</th>
+                        <th>Descripción</th>
+                        <th>Permisos</th>
+                        <th class="text-end">Acciones</th>
+                    </tr>
+                </thead>
+                <tbody>
+                @if (Model.Roles.Count == 0)
+                {
+                    <tr>
+                        <td colspan="4" class="text-center text-muted">No hay roles registrados.</td>
+                    </tr>
+                }
+                else
+                {
+                    foreach (var role in Model.Roles)
+                    {
+                        <tr>
+                            <td>@role.Name</td>
+                            <td>@role.Description</td>
+                            <td>
+                                @if (role.Permissions.Count == 0)
+                                {
+                                    <span class="badge bg-secondary">Sin permisos</span>
+                                }
+                                else
+                                {
+                                    foreach (var perm in role.Permissions)
+                                    {
+                                        <span class="badge badge-perm me-1 mb-1">@perm</span>
+                                    }
+                                }
+                            </td>
+                            <td class="text-end">
+                                <a asp-action="Edit" asp-route-id="@role.Id" class="btn btn-sm btn-outline-secondary">Editar</a>
+                            </td>
+                        </tr>
+                    }
+                }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>

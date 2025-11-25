@@ -1,0 +1,403 @@
+@model Proyecto2.Models.ViewModels.EvaluacionPageViewModel
+@{
+    ViewData["Title"] = "Evaluación académica por estudiante";
+}
+
+<div class="row mt-4">
+    <div class="col-lg-4 mb-4">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Buscar estudiante</h5>
+                <p class="text-muted small mb-3">Filtra por nombre, apellidos o identificación para seleccionar al estudiante.</p>
+                <div class="mb-3">
+                    <input id="studentSearch" type="search" class="form-control" placeholder="Ej. Juan Pérez o 0102030405" autocomplete="off" />
+                </div>
+                <div id="searchResults" class="list-group small" style="max-height: 350px; overflow-y: auto;">
+                    <div class="text-muted text-center py-3">Escribe al menos 2 caracteres para iniciar la búsqueda.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h5 class="card-title">Registro de evaluación</h5>
+                <div id="noStudentSelected" class="text-muted">
+                    Selecciona un estudiante para visualizar su información y registrar la evaluación.
+                </div>
+
+                <div id="evaluationSection" class="d-none">
+                    <div class="border rounded p-3 bg-light mb-4">
+                        <h6 class="mb-2">Información del estudiante</h6>
+                        <dl class="row mb-0">
+                            <dt class="col-sm-4">Nombre completo</dt>
+                            <dd class="col-sm-8" id="studentFullName"></dd>
+                            <dt class="col-sm-4">Identificación</dt>
+                            <dd class="col-sm-8" id="studentIdentification"></dd>
+                            <dt class="col-sm-4">Correo</dt>
+                            <dd class="col-sm-8" id="studentEmail"></dd>
+                            <dt class="col-sm-4">Cuatrimestre</dt>
+                            <dd class="col-sm-8" id="studentCuatrimestre"></dd>
+                        </dl>
+                    </div>
+
+                    <form id="evaluationForm" novalidate>
+                        @Html.AntiForgeryToken()
+                        <input type="hidden" id="estudianteId" name="EstudianteId" />
+                        <input type="hidden" id="cuatrimestreId" name="CuatrimestreId" />
+
+                        <div id="evaluationFeedback" class="alert d-none" role="alert"></div>
+
+                        <div class="mb-3">
+                            <label for="cursoId" class="form-label">Curso</label>
+                            <select id="cursoId" name="CursoId" class="form-select" required>
+                                <option value="">Selecciona un curso</option>
+                            </select>
+                            <div class="invalid-feedback">Debes seleccionar un curso para registrar la evaluación.</div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4 mb-3">
+                                <label for="nota" class="form-label">Nota (0 - 100)</label>
+                                <input id="nota" name="Nota" type="number" class="form-control" min="@Model.NotaMinima" max="@Model.NotaMaxima" step="0.01" required />
+                                <div class="invalid-feedback">Ingresa una nota entre @Model.NotaMinima y @Model.NotaMaxima.</div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="tipoParticipacion" class="form-label">Tipo de participación</label>
+                                <select id="tipoParticipacion" name="TipoParticipacion" class="form-select" required>
+                                    <option value="">Selecciona un tipo</option>
+                                    @foreach (var option in Model.TipoParticipacionOptions)
+                                    {
+                                        <option value="@option">@option</option>
+                                    }
+                                </select>
+                                <div class="invalid-feedback">Selecciona el tipo de participación.</div>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label for="estado" class="form-label">Estado</label>
+                                <select id="estado" name="Estado" class="form-select" required>
+                                    <option value="">Selecciona el estado</option>
+                                    @foreach (var option in Model.EstadoOptions)
+                                    {
+                                        <option value="@option">@option</option>
+                                    }
+                                </select>
+                                <div class="invalid-feedback">Selecciona el estado de la evaluación.</div>
+                            </div>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="observaciones" class="form-label">Observaciones</label>
+                            <textarea id="observaciones" name="Observaciones" class="form-control" rows="3" maxlength="1000" placeholder="Comentarios adicionales sobre la participación del estudiante."></textarea>
+                        </div>
+
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-primary">Guardar evaluación</button>
+                            <button type="button" id="limpiarFormulario" class="btn btn-outline-secondary">Limpiar</button>
+                        </div>
+                    </form>
+
+                    <div id="evaluationSummary" class="mt-4 d-none">
+                        <h6>Última evaluación registrada</h6>
+                        <div class="border rounded p-3">
+                            <p class="mb-1"><strong>Curso:</strong> <span id="summaryCurso"></span></p>
+                            <p class="mb-1"><strong>Nota:</strong> <span id="summaryNota"></span></p>
+                            <p class="mb-1"><strong>Tipo de participación:</strong> <span id="summaryTipo"></span></p>
+                            <p class="mb-1"><strong>Estado:</strong> <span id="summaryEstado"></span></p>
+                            <p class="mb-1"><strong>Fecha y hora (UTC):</strong> <span id="summaryFecha"></span></p>
+                            <p class="mb-0"><strong>Observaciones:</strong> <span id="summaryObservaciones"></span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+    <script>
+        (function () {
+            const searchInput = document.getElementById('studentSearch');
+            const searchResults = document.getElementById('searchResults');
+            const noStudentSelected = document.getElementById('noStudentSelected');
+            const evaluationSection = document.getElementById('evaluationSection');
+            const evaluationForm = document.getElementById('evaluationForm');
+            const evaluationFeedback = document.getElementById('evaluationFeedback');
+            const cursoSelect = document.getElementById('cursoId');
+            const notaInput = document.getElementById('nota');
+            const tipoSelect = document.getElementById('tipoParticipacion');
+            const estadoSelect = document.getElementById('estado');
+            const observacionesInput = document.getElementById('observaciones');
+            const limpiarBtn = document.getElementById('limpiarFormulario');
+            const summaryPanel = document.getElementById('evaluationSummary');
+            const summaryCurso = document.getElementById('summaryCurso');
+            const summaryNota = document.getElementById('summaryNota');
+            const summaryTipo = document.getElementById('summaryTipo');
+            const summaryEstado = document.getElementById('summaryEstado');
+            const summaryFecha = document.getElementById('summaryFecha');
+            const summaryObservaciones = document.getElementById('summaryObservaciones');
+            const estudianteIdInput = document.getElementById('estudianteId');
+            const cuatrimestreIdInput = document.getElementById('cuatrimestreId');
+            const studentFullName = document.getElementById('studentFullName');
+            const studentIdentification = document.getElementById('studentIdentification');
+            const studentEmail = document.getElementById('studentEmail');
+            const studentCuatrimestre = document.getElementById('studentCuatrimestre');
+
+            let searchTimer = null;
+            let estudianteDetalle = null;
+
+            function resetFormFields() {
+                evaluationForm.classList.remove('was-validated');
+                evaluationFeedback.classList.add('d-none');
+                evaluationFeedback.textContent = '';
+                cursoSelect.value = '';
+                notaInput.value = '';
+                tipoSelect.value = '';
+                estadoSelect.value = '';
+                observacionesInput.value = '';
+            }
+
+            function showFeedback(message, isSuccess) {
+                evaluationFeedback.classList.remove('d-none', 'alert-success', 'alert-danger');
+                evaluationFeedback.classList.add(isSuccess ? 'alert-success' : 'alert-danger');
+                evaluationFeedback.textContent = message;
+            }
+
+            function getValue(obj, propertyName) {
+                if (obj === null || obj === undefined) {
+                    return undefined;
+                }
+
+                if (Object.prototype.hasOwnProperty.call(obj, propertyName)) {
+                    return obj[propertyName];
+                }
+
+                const lowerCamel = propertyName.charAt(0).toLowerCase() + propertyName.slice(1);
+                if (Object.prototype.hasOwnProperty.call(obj, lowerCamel)) {
+                    return obj[lowerCamel];
+                }
+
+                return undefined;
+            }
+
+            function renderSearchResults(items) {
+                searchResults.innerHTML = '';
+
+                if (!items.length) {
+                    const emptyMessage = document.createElement('div');
+                    emptyMessage.className = 'text-muted text-center py-3';
+                    emptyMessage.textContent = 'No se encontraron estudiantes con ese criterio.';
+                    searchResults.appendChild(emptyMessage);
+                    return;
+                }
+
+                items.forEach(item => {
+                    const id = getValue(item, 'Id');
+                    const nombreCompleto = getValue(item, 'NombreCompleto');
+                    const identificacion = getValue(item, 'Identificacion');
+                    const email = getValue(item, 'Email');
+
+                    const button = document.createElement('button');
+                    button.type = 'button';
+                    button.className = 'list-group-item list-group-item-action';
+                    button.dataset.estudianteId = id;
+                    button.innerHTML = `<strong>${nombreCompleto}</strong><br><small>${identificacion} • ${email}</small>`;
+                    button.addEventListener('click', () => {
+                        loadStudentDetails(id);
+                    });
+
+                    searchResults.appendChild(button);
+                });
+            }
+
+            async function searchStudents(term) {
+                if (term.length < 2) {
+                    searchResults.innerHTML = '<div class="text-muted text-center py-3">Escribe al menos 2 caracteres para iniciar la búsqueda.</div>';
+                    return;
+                }
+
+                try {
+                    const url = '@Url.Action("BuscarEstudiantes", "Evaluaciones")' + `?term=${encodeURIComponent(term)}`;
+                    const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+
+                    if (!response.ok) {
+                        renderSearchResults([]);
+                        return;
+                    }
+
+                    const data = await response.json();
+                    renderSearchResults(data);
+                } catch (error) {
+                    console.error(error);
+                    renderSearchResults([]);
+                }
+            }
+
+            async function loadStudentDetails(estudianteId) {
+                try {
+                    const url = '@Url.Action("DetallesEstudiante", "Evaluaciones")' + `?id=${encodeURIComponent(estudianteId)}`;
+                    const response = await fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } });
+
+                    if (!response.ok) {
+                        showFeedback('No fue posible obtener los datos del estudiante.', false);
+                        return;
+                    }
+
+                    estudianteDetalle = await response.json();
+                    populateStudentInfo(estudianteDetalle);
+                    populateCourseOptions(getValue(estudianteDetalle, 'Cursos') ?? []);
+                    resetFormFields();
+                    summaryPanel.classList.add('d-none');
+                    summaryPanel.querySelectorAll('span').forEach(span => span.textContent = '');
+                } catch (error) {
+                    console.error(error);
+                    showFeedback('No fue posible obtener los datos del estudiante.', false);
+                }
+            }
+
+            function populateStudentInfo(detalle) {
+                estudianteIdInput.value = getValue(detalle, 'Id') ?? '';
+                cuatrimestreIdInput.value = getValue(detalle, 'CuatrimestreId') ?? '';
+                studentFullName.textContent = getValue(detalle, 'NombreCompleto') ?? '';
+                studentIdentification.textContent = getValue(detalle, 'Identificacion') ?? '';
+                studentEmail.textContent = getValue(detalle, 'Email') ?? '';
+                studentCuatrimestre.textContent = getValue(detalle, 'CuatrimestreNombre') ?? '';
+
+                noStudentSelected.classList.add('d-none');
+                evaluationSection.classList.remove('d-none');
+            }
+
+            function populateCourseOptions(cursos) {
+                cursoSelect.innerHTML = '<option value="">Selecciona un curso</option>';
+
+                cursos.forEach(curso => {
+                    const cursoId = getValue(curso, 'Id');
+                    const codigo = getValue(curso, 'Codigo');
+                    const nombre = getValue(curso, 'Nombre');
+                    const evaluacionActual = getValue(curso, 'EvaluacionActual');
+
+                    const option = document.createElement('option');
+                    option.value = cursoId;
+                    option.textContent = `${codigo} - ${nombre}`;
+                    option.dataset.evaluacion = evaluacionActual ? JSON.stringify(evaluacionActual) : '';
+                    cursoSelect.appendChild(option);
+                });
+            }
+
+            function populateEvaluationFromOption(option) {
+                const data = option.dataset.evaluacion ? JSON.parse(option.dataset.evaluacion) : null;
+
+                if (data) {
+                    notaInput.value = getValue(data, 'Nota') ?? '';
+                    tipoSelect.value = getValue(data, 'TipoParticipacion') ?? '';
+                    estadoSelect.value = getValue(data, 'Estado') ?? '';
+                    observacionesInput.value = getValue(data, 'Observaciones') ?? '';
+                    updateSummary(option.textContent, data);
+                } else {
+                    notaInput.value = '';
+                    tipoSelect.value = '';
+                    estadoSelect.value = '';
+                    observacionesInput.value = '';
+                    summaryPanel.classList.add('d-none');
+                }
+            }
+
+            function updateSummary(cursoNombre, evaluacion) {
+                summaryPanel.classList.remove('d-none');
+                summaryCurso.textContent = cursoNombre;
+                summaryNota.textContent = getValue(evaluacion, 'Nota') ?? '';
+                summaryTipo.textContent = getValue(evaluacion, 'TipoParticipacion') ?? '';
+                summaryEstado.textContent = getValue(evaluacion, 'Estado') ?? '';
+                const fecha = getValue(evaluacion, 'RegistradaEnUtc');
+                summaryFecha.textContent = fecha ? new Date(fecha).toLocaleString() : '';
+                summaryObservaciones.textContent = getValue(evaluacion, 'Observaciones') || 'Sin observaciones.';
+            }
+
+            cursoSelect.addEventListener('change', () => {
+                const selectedOption = cursoSelect.selectedOptions[0];
+                if (!selectedOption) {
+                    return;
+                }
+
+                populateEvaluationFromOption(selectedOption);
+            });
+
+            limpiarBtn.addEventListener('click', () => {
+                resetFormFields();
+                summaryPanel.classList.add('d-none');
+            });
+
+            evaluationForm.addEventListener('submit', async (event) => {
+                event.preventDefault();
+                evaluationForm.classList.add('was-validated');
+
+                if (!evaluationForm.checkValidity()) {
+                    showFeedback('Revisa los campos obligatorios antes de continuar.', false);
+                    return;
+                }
+
+                const selectedOption = cursoSelect.selectedOptions[0];
+                if (!selectedOption) {
+                    showFeedback('Debes seleccionar un curso válido.', false);
+                    return;
+                }
+
+                const payload = {
+                    estudianteId: estudianteIdInput.value,
+                    cuatrimestreId: cuatrimestreIdInput.value,
+                    cursoId: cursoSelect.value,
+                    nota: parseFloat(notaInput.value),
+                    tipoParticipacion: tipoSelect.value,
+                    estado: estadoSelect.value,
+                    observaciones: observacionesInput.value
+                };
+
+                const antiForgeryInput = evaluationForm.querySelector('input[name="__RequestVerificationToken"]');
+                const headers = {
+                    'Content-Type': 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest'
+                };
+
+                if (antiForgeryInput) {
+                    headers['RequestVerificationToken'] = antiForgeryInput.value;
+                }
+
+                try {
+                    const response = await fetch('@Url.Action("Registrar", "Evaluaciones")', {
+                        method: 'POST',
+                        headers,
+                        body: JSON.stringify(payload)
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        showFeedback(data.message, true);
+
+                        const evaluacion = getValue(data, 'evaluacion');
+                        if (evaluacion) {
+                            selectedOption.dataset.evaluacion = JSON.stringify(evaluacion);
+                            updateSummary(selectedOption.textContent, evaluacion);
+                        }
+                    } else {
+                        showFeedback(data.message || 'No fue posible registrar la evaluación.', false);
+                    }
+                } catch (error) {
+                    console.error(error);
+                    showFeedback('No fue posible registrar la evaluación. Intenta nuevamente.', false);
+                }
+            });
+
+            searchInput.addEventListener('input', () => {
+                const term = searchInput.value.trim();
+
+                if (searchTimer) {
+                    clearTimeout(searchTimer);
+                }
+
+                searchTimer = setTimeout(() => searchStudents(term), 300);
+            });
+        })();
+    </script>
+}
